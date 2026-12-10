@@ -341,9 +341,16 @@ function wGoal(k){return k>=key(TODAY)?D.water.goal:(D.wgd[k]||D.water.goal)}
 function wTime(x){const id=x.split('|')[1]||'';if(id.length===10){const ms=parseInt(id.slice(0,8),36);if(ms>1.6e12&&ms<4.1e12){const d=new Date(ms);return pad(d.getHours())+':'+pad(d.getMinutes())}}return '—'}
 function wAddDay(k,ml){ml=Math.max(1,Math.min(5000,ml|0));if(!ml)return;if(k<key(TODAY)&&D.wgd[k]===undefined)D.wgd[k]=D.water.goal;D.wl[k+'|_'+Date.now().toString(36)+Math.random().toString(36).slice(2,4)]=ml;save()}
 function wAdd(ml){ml=Math.max(1,Math.min(5000,ml|0));if(!ml)return;D.wl[key(TODAY)+'|'+Date.now().toString(36)+Math.random().toString(36).slice(2,4)]=ml;save()}
-function wUndo(){const k=key(TODAY),ids=Object.keys(D.wl).filter(x=>x.startsWith(k+'|')).sort();if(ids.length){delete D.wl[ids[ids.length-1]];save()}}
+/* v81: antes das 5h a tela Água registra no dia anterior (S.wnow força hoje) */
+const WCUT=5;
+function wLate(){const n=new Date(),t=key(TODAY);if(S.wnow||n.getHours()>=WCUT)return '';const y=key(addD(sod(n),-1));return y<t?y:''}
+function wTarget(){return wLate()||key(TODAY)}
+function wPut(ml){const k=wTarget();if(k===key(TODAY))wAdd(ml);else wAddDay(k,ml)}
+function wUndo(){const k=wTarget(),ids=Object.keys(D.wl).filter(x=>x.startsWith(k+'|')).sort((a,b)=>{const x=a.split('|')[1].replace(/^_/,''),y=b.split('|')[1].replace(/^_/,'');return x<y?-1:x>y?1:0});if(ids.length){delete D.wl[ids[ids.length-1]];save()}}
+function wDayLab(k){const d=dparse(k);return WDS[d.getDay()]+' '+dfmt(k).slice(0,5)}
+function wNote(){const y=wLate(),h=new Date().getHours()<WCUT&&key(addD(sod(new Date()),-1))<key(TODAY);if(y)return '<div class="fms" style="margin:0 0 8px;color:var(--txt)">Registrando em '+wDayLab(y)+' (antes das '+WCUT+'h conta para o dia anterior) · <span class="lnk" style="font-size:12px;text-decoration:underline;cursor:pointer" data-a="wnow" data-v="1">registrar em hoje</span></div>';if(h&&S.wnow)return '<div class="fms" style="margin:0 0 8px">Registrando em hoje · <span class="lnk" style="font-size:12px;text-decoration:underline;cursor:pointer" data-a="wnow" data-v="0">voltar para '+wDayLab(key(addD(sod(new Date()),-1)))+'</span></div>';return ''}
 function wgUpd(){try{wInit();const t=key(TODAY);if(wDay(t)>0){if(D.wgd[t]!==D.water.goal)D.wgd[t]=D.water.goal}else if(D.wgd[t]!==undefined)delete D.wgd[t]}catch(e){}}
-function wTop(){const k=key(TODAY),t=wDay(k),g=wGoal(k),p=Math.floor(t*100/g);
+function wTop(){const k=wTarget(),t=wDay(k),g=wGoal(k),p=Math.floor(t*100/g);
   return `<div class="wbig"><b>${p}%</b><span>${t} / ${g} ml</span></div><div class="wbar"><i style="width:${Math.min(100,p)}%"></i></div>
   <div class="note" style="padding:8px 0 0;font-size:13px;color:var(--txt)">${t>=g?'Meta batida'+(t>g?' · +'+(t-g)+' ml além da meta':''):'Falta '+(g-t)+' ml'}</div>`}
 function wWeeks(){
@@ -359,8 +366,8 @@ function wWeeks(){
     let dd='';if(S.hw===w.w){dd='<div style="margin-top:8px">'+[0,1,2,3,4,5,6].map(j=>{const dt=addD(dparse(w.w),j),k=key(dt),v=w.days[k];
       return '<div class="apd" '+(k<=t?'data-a="wday" data-k="'+k+'" ':'')+'style="grid-template-columns:46px 1fr 138px'+(k<=t?';cursor:pointer':'')+'"><span>'+WDS[dt.getDay()]+' '+pad(dt.getDate())+'</span>'+(v?'<div class="apb"><i style="width:'+Math.min(100,Math.floor(v[0]*100/v[1]))+'%"></i></div><b>'+Math.floor(v[0]*100/v[1])+'% · '+v[0]+'/'+v[1]+'</b>':'<div></div><b style="color:var(--mut)">—</b>')+'</div>'}).join('')+'</div>'}
     return '<div class="apw" data-a="wkx" data-w="'+w.w+'"><div class="aph"><span>'+wkLab(w.w)+(w.w===cw?' · em andamento':'')+'</span><b>'+p+'%</b></div><div class="apb"><i style="width:'+Math.min(100,p)+'%"></i></div><div class="aps">média '+WML(Math.round(w.ml/w.n))+'/dia · meta em '+w.hit+' de '+w.n+' dia'+(w.n>1?'s':'')+dl+'</div>'+dd+'</div>'}).join('')}
-function waterHtml(){wInit();const w=D.water,k=key(TODAY),has=Object.keys(D.wl).some(x=>x.startsWith(k+'|'));
-  return `<div id="wtop">${wTop()}</div>
+function waterHtml(){wInit();const w=D.water,k=wTarget(),has=Object.keys(D.wl).some(x=>x.startsWith(k+'|'));
+  return `${wNote()}<div id="wtop">${wTop()}</div>
   <div class="sub" style="margin-top:16px">ADICIONAR</div>
   <div class="wgrid">${w.cups.map((c,i)=>`<div class="opt" data-a="wadd" data-v="${c}">+ ${c} ml</div>`).join('')}</div>
   <div class="wrow"><input type="text" id="wn" inputmode="numeric" maxlength="4" placeholder="Outro valor (ml)"><div class="opt" data-a="wcustom">Adicionar</div></div>
@@ -969,7 +976,7 @@ function render(){
       if(f==='goal'){D.water.goal=Math.max(100,Math.min(20000,v||D.water.goal));e.target.value=D.water.goal}
       else{const ix=+e.target.dataset.i;D.water.cups[ix]=Math.max(10,Math.min(5000,v||D.water.cups[ix]));e.target.value=D.water.cups[ix]}
       save();const a=document.getElementById('wtop'),b=document.getElementById('whist');if(a)a.innerHTML=wTop();if(b)b.innerHTML=wWeeks()})});
-  const wn=document.getElementById('wn');if(wn){wn.addEventListener('input',e=>{e.target.value=e.target.value.replace(/\D/g,'')});wn.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();const n=parseInt(wn.value,10)||0;if(n>0){wAdd(n);render()}}})}
+  const wn=document.getElementById('wn');if(wn){wn.addEventListener('input',e=>{e.target.value=e.target.value.replace(/\D/g,'')});wn.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();const n=parseInt(wn.value,10)||0;if(n>0){wPut(n);render()}}})}
   const fq=document.getElementById('fq');if(fq){fq.addEventListener('input',e=>{S.fq=e.target.value;const r=document.getElementById('fres');if(r)r.innerHTML=fResHtml();offRes()});if(S.fqFocus){S.fqFocus=0;fq.focus()}}
   const scv=document.getElementById('scv');if(scv){if(SC.v!==scv){scStop();scStart(scv)}}else if(SC.v||SC.st||SC.rd)scStop();
   const scc=document.getElementById('scc');if(scc){scc.addEventListener('input',e=>{e.target.value=e.target.value.replace(/\D/g,'')});scc.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();offCode(scc.value)}})}
@@ -1085,9 +1092,10 @@ document.addEventListener('click',e=>{
     if(S.sheet.fnew.edit){const o=D.cf[S.sheet.fnew.edit],m0=S.sheet.fnew.m;if(o){o.n=n.slice(0,60);o.k=r2(k);o.p=r2(num(d.p));o.l=r2(num(d.l));o.c=r2(num(d.c));save()}S.sheet={fadd:{m:m0,sel:null}}}
     else{fInit();const id='c'+Date.now().toString(36)+Math.random().toString(36).slice(2,4);D.cf[id]={n,k:r2(k),p:r2(num(d.p)),l:r2(num(d.l)),c:r2(num(d.c))};save();
     S.sheet={fadd:{m:S.sheet.fnew.m,sel:{t:'c',i:id}}};S.fgv='100';S.fgFocus=1}}
-  else if(a==='water'){S.sheet={water:true};S.hw=null}
-  else if(a==='wadd'){wAdd(parseInt(el.dataset.v,10))}
-  else if(a==='wcustom'){const i=document.getElementById('wn'),n=parseInt(i&&i.value,10)||0;if(n>0)wAdd(n);else{i&&i.focus();return}}
+  else if(a==='water'){S.sheet={water:true};S.hw=null;S.wnow=0}
+  else if(a==='wnow'){S.wnow=el.dataset.v==='1'?1:0}
+  else if(a==='wadd'){wPut(parseInt(el.dataset.v,10))}
+  else if(a==='wcustom'){const i=document.getElementById('wn'),n=parseInt(i&&i.value,10)||0;if(n>0)wPut(n);else{i&&i.focus();return}}
   else if(a==='wundo'){wUndo()}
   else if(a==='wcupadd'){if(D.water.cups.length<3){D.water.cups.push(250);D.water.set=1;save()}}
   else if(a==='wcuprm'){if(D.water.cups.length>1){D.water.cups.pop();D.water.set=1;save()}}
@@ -1379,7 +1387,7 @@ function flat(){const r={};
   r['s|sort']=D.sort===undefined?null:D.sort;
   r['s|ws']=D.weekStart===undefined?null:D.weekStart;
   return r}
-const VER='v80',KNOWN=/^([etpkwxrhfycbgqzvm]\||o\|$|s\|(sort|ws|wg|wc|fg|ht|sc|fm|fp)$)/;
+const VER='v81',KNOWN=/^([etpkwxrhfycbgqzvm]\||o\|$|s\|(sort|ws|wg|wc|fg|ht|sc|fm|fp)$)/;
 function stamp(noDel){const S2=D.sync||(D.sync={}),r=flat(),now=Date.now();
   for(const k in r){const c=S2[k];let v=r[k];if(c&&c.v&&typeof c.v==='object'&&!Array.isArray(c.v)&&v&&typeof v==='object'&&!Array.isArray(v)&&/^[trhvq]\|/.test(k))v=Object.assign({},c.v,v);if(!c||jstr(c.v)!==jstr(v))S2[k]={v,ts:now}}
   if(noDel)return;for(const k in S2){if(S2[k].v!==null&&!(k in r)&&KNOWN.test(k))S2[k]={v:null,ts:now}}}
